@@ -53,13 +53,13 @@ cargo build --release
 | Ring | Big digits inside a ring that fills up with the seconds |
 | Binary | Each digit as lit dots in binary (hours, minutes, seconds), with the normal time written underneath |
 
-![The four digital layouts in the Dark and Cyberpunk themes](docs/digital.png)
+![The four digital layouts in the Dark theme](docs/digital.png)
 
 Digital clocks follow the same themes, colours, 24-hour and **Show seconds** settings as analog ones, and take up a little less height. The flip animation runs at about 60 frames a second only while a card is turning; the rest of the time the widget still redraws just once a second.
 
 **Clock faces.** For analog clocks, right-click → **Clock face** changes every clock. Right-click one clock → **This clock's face** gives just that clock its own design.
 
-![The six clock faces in the Dark and Cyberpunk themes](docs/faces.png)
+![The six clock faces in the Dark theme](docs/faces.png)
 
 | Face | Looks like |
 | --- | --- |
