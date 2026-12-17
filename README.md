@@ -1,27 +1,39 @@
 # World Clock Widget
 
-A small Windows desktop widget that shows up to five analog clocks side by side. Under each clock you get the digital time, the day and date in that time zone, and how far ahead or behind it is from your **master** clock.
+[![Build](https://github.com/nihalkaler/world-clock-widget/actions/workflows/build.yml/badge.svg)](https://github.com/nihalkaler/world-clock-widget/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/nihalkaler/world-clock-widget)](https://github.com/nihalkaler/world-clock-widget/releases/latest)
+[![MIT licence](https://img.shields.io/github/license/nihalkaler/world-clock-widget)](LICENSE)
+
+**Up to five world clocks on your Windows desktop, in one small exe.** Each clock shows the time, the day and date there, and how far ahead or behind it is from your own.
+
+**[⬇ Download world-clock.exe](https://github.com/nihalkaler/world-clock-widget/releases/latest/download/world-clock.exe)** · Windows 10 and 11 · under 2 MB · no installer
 
 ![Five world clocks on a desktop](docs/screenshot.png)
 
-- **Up to 5 clocks**, each with an analog dial, digital time, day and date
-- **Time difference from a master clock** (`+11h`, `−5h 30m`, `−17h · Yesterday`), and daylight saving is handled automatically
-- **Day and night faces**: a dial turns dark between 6pm and 6am in its own zone
-- **Stays in a fixed spot**: drag it where you want, then lock it. It can sit on the desktop behind your windows, act like a normal window, or stay always on top
-- **Runs all the time**: starts with Windows, sits in the tray, and has no taskbar button
-- **Small**: one exe under 2 MB, no installer and no runtime. It only redraws the clock hands each second; the faces and text are cached and redrawn once a minute
-- **Analog or digital**: six analog face designs, or four digital layouts including a flip clock whose cards flip down when the minute changes
-- **Make it yours**: Dark, Light, Cyberpunk and Tactical themes, and your own colours from the Windows colour picker
-- **Any size from 1 to 100**: presets at 25, 50 (normal), 75 and 100 (twice as big), or a custom size with a live-preview slider
-- 12 or 24-hour time, and sharp on high-DPI screens
+## Features
 
-![Light theme with 24-hour time](docs/screenshot-light.png)
+- **Up to 5 clocks**, each with the time, day and date, and the difference from your **master** clock (`+11h`, `−5h 30m`, `−17h · Yesterday`). Daylight saving is handled for you
+- **Analog or digital**: six analog faces, or four digital layouts including a flip clock whose cards turn when the minute changes
+- **Day and night faces**: a clock turns dark between 6pm and 6am in its own zone
+- **Themes and colours**: Dark, Light, Cyberpunk and Tactical, plus your own colours from the Windows colour picker
+- **Any size from 1 to 100**, with a live-preview slider
+- **Stays out of the way**: sits on the desktop behind your windows (or on top, if you like), lives in the tray, has no taskbar button and starts with Windows
+- **Light on your PC**: one exe, no runtime. It redraws only the hands each second; faces and text are redrawn once a minute
+- 12 or 24-hour time, sharp on high-DPI screens and across several monitors
 
-## Getting it
+![The flip clock turning over to a new minute](docs/flip.gif)
 
-**Download:** grab `world-clock.exe` from the [Releases](../../releases) page, put it somewhere permanent (for example `C:\Users\<you>\Apps\WorldClock\`) and double-click it. Windows SmartScreen may warn about an unsigned app the first time; choose **More info → Run anyway**.
+## Download and run
 
-**Build it yourself** (needs [Rust](https://rustup.rs)):
+1. Download [`world-clock.exe`](https://github.com/nihalkaler/world-clock-widget/releases/latest/download/world-clock.exe) (or pick a version from [Releases](https://github.com/nihalkaler/world-clock-widget/releases)).
+2. Put it somewhere permanent, for example `C:\Users\<you>\Apps\WorldClock\`, and double-click it.
+3. Windows SmartScreen may warn that the app is unsigned the first time. Choose **More info → Run anyway**.
+
+The widget appears in the top-right corner with your own time zone plus London, New York and Tokyo. A notification points you to the menu: **right-click the clocks, or click the tray icon**, for every option. It starts with Windows from then on; untick **Start with Windows** in the menu to stop that.
+
+## Build it yourself
+
+Needs [Rust](https://rustup.rs):
 
 ```powershell
 git clone https://github.com/nihalkaler/world-clock-widget
@@ -29,8 +41,6 @@ cd world-clock-widget
 cargo build --release
 .\target\release\world-clock.exe
 ```
-
-On first launch it appears in the top-right corner with your own time zone plus London, New York and Tokyo, and turns on **Start with Windows**.
 
 ## Make it yours
 
@@ -60,7 +70,11 @@ Digital clocks follow the same themes, colours, 24-hour and **Show seconds** set
 | Stopwatch | An old pocket stopwatch: crown, side pushers, a 5–60 scale and a small 24-hour dial that tells 9am from 9pm |
 | Neon | Glowing rings, with the seconds sweeping round the rim as an arc |
 
-**Themes.** Right-click → **Theme**: Dark (the default), Light, Cyberpunk or Tactical. **Cyberpunk** has neon magenta and cyan with a glow, a cut-corner HUD panel with scanlines, and Bahnschrift digits.
+**Themes.** Right-click → **Theme**: Dark (the default), Light, Cyberpunk or Tactical.
+
+![Light theme with 24-hour time](docs/screenshot-light.png)
+
+**Cyberpunk** has neon magenta and cyan with a glow, a cut-corner HUD panel with scanlines, and Bahnschrift digits.
 
 ![Cyberpunk theme with the Numbers face](docs/screenshot-cyberpunk.png)
 
@@ -84,6 +98,8 @@ Digital clocks follow the same themes, colours, 24-hour and **Show seconds** set
 | Switch between analog and digital | Right-click → **Clock type** |
 | Change face or digital layout, theme, colours, 24-hour time, seconds | Right-click → the matching item |
 | Reach the menu when the widget is covered | Click the clock icon in the system tray |
+| Put the widget back if it's somewhere awkward | Right-click → **Move back to the corner** |
+| See which version you have, or get help | Right-click → **About World Clock Widget…** or **Help and updates (GitHub)** |
 
 The **Change time zone** menu has about 100 cities grouped by region, plus "This PC's time zone", which follows your computer's time zone setting (handy when you travel).
 
@@ -122,7 +138,7 @@ label = "Team (NYC)"
 zone = "America/New_York"
 ```
 
-If the file has a mistake, the widget tells you what and where, and keeps using the last good settings.
+If the file has a mistake, the widget tells you what and where, and keeps using the last good settings. Fix it and save, and the widget picks it up. If you change something from the menu before then, your file is first copied to `config.toml.bad` next to it, so your edit isn't lost.
 
 ## Removing it
 
@@ -147,6 +163,12 @@ Because drawing is platform independent, the widget can also be rendered to a PN
 
 ```sh
 cargo run --release -- --preview out.png --at 2026-10-28T01:47:30Z --local Pacific/Auckland --scale 1.5 --theme cyberpunk --dial numbers
+```
+
+The flip-clock GIF is made the same way, frame by frame. Run it on Windows so it draws with the widget's own fonts:
+
+```sh
+cargo run --release --example flip_gif -- docs/flip.gif
 ```
 
 Run the tests with `cargo test`. They cover daylight-saving changes, half- and quarter-hour zones (India, Nepal, Chatham Islands), "yesterday/tomorrow" across the date line, settings parsing (including files from older versions), custom colours, the seven-segment table, that every theme, face design and digital layout renders, and that every city in the menu is a real time zone.
