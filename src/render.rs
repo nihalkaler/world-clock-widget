@@ -85,6 +85,8 @@ pub struct Palette {
     /// Field-kit details instead of neon ones: an evenly cut plate,
     /// diagonal hatching and corner brackets.
     pub(crate) tactical: bool,
+    /// Each clock sits on a tile of its own sky, above a dark horizon.
+    pub(crate) sky: bool,
 }
 
 impl Palette {
@@ -120,6 +122,7 @@ impl Palette {
                 glow: true,
                 hud: true,
                 tactical: false,
+                sky: false,
             },
             Theme::Tactical => Palette {
                 panel: rgba(28, 32, 21, opacity),
@@ -145,6 +148,33 @@ impl Palette {
                 glow: false,
                 hud: true,
                 tactical: true,
+                sky: false,
+            },
+            Theme::Daylight => Palette {
+                panel: rgba(13, 15, 24, opacity),
+                panel2: Some(rgba(7, 8, 14, opacity)),
+                border: rgba(255, 255, 255, 0.08),
+                border2: None,
+                separator: rgba(255, 255, 255, 0.07),
+                label: rgba(248, 250, 255, 1.0),
+                time: rgba(255, 255, 255, 1.0),
+                muted: rgba(196, 204, 222, 1.0),
+                diff: rgba(196, 204, 222, 1.0),
+                accent: rgba(255, 196, 77, 1.0),
+                master: rgba(255, 204, 92, 1.0),
+                master_bg: rgba(255, 196, 77, 0.08),
+                error: rgba(255, 120, 110, 1.0),
+                ring: rgba(255, 255, 255, 0.2),
+                day_face: rgba(246, 247, 250, 1.0),
+                day_ink: rgba(20, 27, 44, 1.0),
+                night_face: rgba(15, 20, 40, 1.0),
+                night_ink: rgba(224, 231, 246, 1.0),
+                metal_hi: rgba(236, 237, 241, 1.0),
+                metal_lo: rgba(120, 124, 134, 1.0),
+                glow: false,
+                hud: false,
+                tactical: false,
+                sky: true,
             },
             Theme::Dark => Palette {
                 panel: rgba(25, 27, 33, opacity),
@@ -170,6 +200,7 @@ impl Palette {
                 glow: false,
                 hud: false,
                 tactical: false,
+                sky: false,
             },
             Theme::Light => Palette {
                 panel: rgba(250, 250, 251, opacity),
@@ -195,6 +226,7 @@ impl Palette {
                 glow: false,
                 hud: false,
                 tactical: false,
+                sky: false,
             },
         }
     }
@@ -429,6 +461,133 @@ fn pointer(pix: &mut Pixmap, cx: f32, cy: f32, deg: f32, tail: f32, len: f32, wi
         }
         fill(pix, &path, color);
     }
+}
+
+// ------------------------------------------------------------- daylight sky
+
+type Rgb = (f32, f32, f32);
+
+/// The sky through the day, as (hour, top colour, horizon colour).
+const SKY: [(f32, Rgb, Rgb); 10] = [
+    (0.0, (8.0, 12.0, 32.0), (22.0, 30.0, 66.0)),
+    (4.6, (8.0, 12.0, 32.0), (22.0, 30.0, 66.0)),
+    (5.6, (34.0, 40.0, 88.0), (128.0, 92.0, 142.0)),
+    (6.6, (66.0, 92.0, 158.0), (246.0, 164.0, 122.0)),
+    (8.5, (60.0, 124.0, 200.0), (172.0, 210.0, 238.0)),
+    (15.0, (44.0, 116.0, 208.0), (142.0, 198.0, 240.0)),
+    (16.8, (62.0, 108.0, 186.0), (244.0, 200.0, 128.0)),
+    (17.9, (54.0, 62.0, 138.0), (240.0, 126.0, 98.0)),
+    (19.0, (26.0, 28.0, 78.0), (110.0, 66.0, 116.0)),
+    (20.2, (8.0, 12.0, 32.0), (22.0, 30.0, 66.0)),
+];
+
+/// The sky's top and horizon colours at `hour` (0 to 24, with fractions).
+fn sky_at(hour: f32) -> (Color, Color) {
+    let h = hour.rem_euclid(24.0);
+    let (mut a, mut b) = (SKY[SKY.len() - 1], (24.0, SKY[0].1, SKY[0].2));
+    for pair in SKY.windows(2) {
+        if h >= pair[0].0 && h < pair[1].0 {
+            (a, b) = (pair[0], pair[1]);
+        }
+    }
+    let t = ((h - a.0) / (b.0 - a.0)).clamp(0.0, 1.0);
+    let mix = |x: Rgb, y: Rgb| {
+        let f = |p: f32, q: f32| (p + (q - p) * t).round().clamp(0.0, 255.0) as u8;
+        rgba(f(x.0, y.0), f(x.1, y.1), f(x.2, y.2), 1.0)
+    };
+    (mix(a.1, b.1), mix(a.2, b.2))
+}
+
+/// How dark it is, from 0 (day) to 1 (full night), for the stars.
+fn night_amount(hour: f32) -> f32 {
+    let h = hour.rem_euclid(24.0);
+    if (5.6..19.4).contains(&h) {
+        0.0
+    } else if h >= 19.4 {
+        ((h - 19.4) / 0.8).min(1.0)
+    } else if h > 4.6 {
+        1.0 - (h - 4.6)
+    } else {
+        1.0
+    }
+}
+
+fn mix(a: Color, b: Color, t: f32) -> Color {
+    let f = |p: f32, q: f32| p + (q - p) * t;
+    Color::from_rgba(f(a.red(), b.red()), f(a.green(), b.green()), f(a.blue(), b.blue()), f(a.alpha(), b.alpha())).unwrap_or(a)
+}
+
+/// One clock's tile in the Daylight theme: its sky, a few stars at night,
+/// and rolling hills along the bottom, behind the time and date.
+#[allow(clippy::too_many_arguments)]
+fn draw_sky_tile(pix: &mut Pixmap, reading: &Reading, x: f32, y: f32, w: f32, h: f32, horizon: f32, seed: usize, s: f32) {
+    let Some(tile) = rounded_rect(x, y, w, h, 11.0 * s) else { return };
+    let hour = if reading.error.is_some() { 0.0 } else { reading.hour as f32 + reading.minute as f32 / 60.0 };
+    let (top, low) = sky_at(hour);
+    let stops = vec![GradientStop::new(0.0, top), GradientStop::new(1.0, low)];
+    let mut p = paint(top);
+    if let Some(shader) =
+        LinearGradient::new(Point::from_xy(0.0, y), Point::from_xy(0.0, horizon), stops, SpreadMode::Pad, Transform::identity())
+    {
+        p.shader = shader;
+    }
+    pix.fill_path(&tile, &p, FillRule::Winding, Transform::identity(), None);
+    let Some(mut mask) = Mask::new(pix.width(), pix.height()) else { return };
+    mask.fill_path(&tile, FillRule::Winding, true, Transform::identity());
+
+    // Stars, in the same places every night for a given clock.
+    let night = night_amount(hour);
+    if night > 0.0 {
+        let mut state = 0x9E37_79B9u32 ^ (seed as u32).wrapping_mul(0x85EB_CA6B);
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            (state % 10_000) as f32 / 10_000.0
+        };
+        for _ in 0..22 {
+            let (sx, sy, size, twinkle) = (next(), next(), next(), next());
+            // Kept below the city name so they don't speckle the text.
+            let star_y = y + 25.0 * s + sy * (horizon - y - 31.0 * s);
+            let radius = (0.45 + size * 0.7) * s;
+            let alpha = night * (0.35 + twinkle * 0.6);
+            if let Some(dot) = PathBuilder::from_circle(x + 4.0 * s + sx * (w - 8.0 * s), star_y, radius) {
+                pix.fill_path(&dot, &paint(rgba(255, 255, 255, alpha)), FillRule::Winding, Transform::identity(), Some(&mask));
+            }
+        }
+    }
+
+    // Two ranges of hills: a hazy far one, then the dark near one the text sits on.
+    let ground = mix(rgba(6, 8, 15, 1.0), low, 0.10);
+    let far = mix(ground, low, 0.55);
+    for (color, lift, phase) in [(far, 7.0, 0.62), (ground, 0.0, 0.30)] {
+        let base = horizon - lift * s;
+        let mut pb = PathBuilder::new();
+        pb.move_to(x, base + 4.0 * s);
+        pb.cubic_to(x + w * phase * 0.5, base - 6.0 * s, x + w * phase, base - 7.0 * s, x + w * (phase + 0.18), base);
+        pb.cubic_to(x + w * (phase + 0.32), base + 5.0 * s, x + w * 0.9, base - 2.0 * s, x + w, base + 1.0 * s);
+        pb.line_to(x + w, y + h);
+        pb.line_to(x, y + h);
+        pb.close();
+        if let Some(hill) = pb.finish() {
+            pix.fill_path(&hill, &paint(color), FillRule::Winding, Transform::identity(), Some(&mask));
+        }
+    }
+    // A soft glow on the horizon at sunrise and sunset.
+    let glow = (1.0 - ((hour - 6.4).abs() / 1.3)).max(0.0) + (1.0 - ((hour - 17.9).abs() / 1.3)).max(0.0);
+    if glow > 0.0 {
+        let stops = vec![GradientStop::new(0.0, with_alpha(low, 0.0)), GradientStop::new(1.0, with_alpha(rgba(255, 190, 130, 1.0), 0.35 * glow))];
+        if let (Some(shader), Some(band)) = (
+            LinearGradient::new(Point::from_xy(0.0, horizon - 26.0 * s), Point::from_xy(0.0, horizon - 6.0 * s), stops, SpreadMode::Pad, Transform::identity()),
+            Rect::from_xywh(x, horizon - 26.0 * s, w, 20.0 * s),
+        ) {
+            let mut gp = paint(low);
+            gp.shader = shader;
+            pix.fill_rect(band, &gp, Transform::identity(), Some(&mask));
+        }
+    }
+    let edge = Stroke { width: 1.0 * s, ..Stroke::default() };
+    pix.stroke_path(&tile, &paint(rgba(255, 255, 255, 0.10)), &edge, Transform::identity(), None);
 }
 
 /// `c` made lighter (k > 1) or darker (k < 1), keeping its alpha.
@@ -1048,6 +1207,11 @@ pub fn render_base(readings: &[Reading], cfg: &Config, scale: f32, fonts: &Fonts
         let x0 = PAD_X * s + col_w * i as f32;
         let cx = x0 + col_w / 2.0;
 
+        if pal.sky {
+            let horizon = top + (DIAL_TOP + layout.display_h + 9.0) * s;
+            let (tx, ty, tw, th) = (x0 + 3.0 * s, top - 6.0 * s, col_w - 6.0 * s, hf - top * 2.0 + 12.0 * s);
+            draw_sky_tile(&mut pix, reading, tx, ty, tw, th, horizon, i, s);
+        }
         if pal.hud && reading.is_master && readings.len() > 1 {
             let (bx, by, bw, bh) = (x0 + 3.0 * s, top - 6.0 * s, col_w - 6.0 * s, hf - top * 2.0 + 12.0 * s);
             let shape = if pal.hud { chamfered_rect(bx, by, bw, bh, 8.0 * s, 3.0 * s) } else { rounded_rect(bx, by, bw, bh, 11.0 * s) };

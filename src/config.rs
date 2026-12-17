@@ -89,15 +89,19 @@ pub enum Theme {
     /// Olive and sand field-kit colours with an amber accent, and
     /// night-vision green after dark.
     Tactical,
+    /// Each clock on the sky as it is in that city right now, above a dark
+    /// horizon: dawn, midday, golden hour, dusk or a starry night.
+    Daylight,
 }
 
 impl Theme {
-    pub const ALL: [Theme; 4] = [Theme::Dark, Theme::Light, Theme::Cyberpunk, Theme::Tactical];
+    pub const ALL: [Theme; 5] = [Theme::Dark, Theme::Light, Theme::Daylight, Theme::Cyberpunk, Theme::Tactical];
 
     pub fn name(self) -> &'static str {
         match self {
             Theme::Cyberpunk => "Cyberpunk",
             Theme::Tactical => "Tactical",
+            Theme::Daylight => "Daylight",
             Theme::Dark => "Dark",
             Theme::Light => "Light",
         }
@@ -594,6 +598,7 @@ mod tests {
         }
         assert_eq!(Config::from_toml("theme = \"cyberpunk\"").unwrap().theme, Theme::Cyberpunk);
         assert_eq!(Config::from_toml("theme = \"tactical\"").unwrap().theme, Theme::Tactical);
+        assert_eq!(Config::from_toml("theme = \"daylight\"").unwrap().theme, Theme::Daylight);
     }
 
     #[test]
