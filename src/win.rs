@@ -70,6 +70,7 @@ const ID_DIAL_BASE: u32 = 80; // + 0..6, every clock
 const ID_EXIT: u32 = 99;
 const ID_PROJECT_PAGE: u32 = 51;
 const ID_ABOUT: u32 = 52;
+const ID_TO_CORNER: u32 = 14;
 const ID_CLOCK_DIAL_SAME: u32 = 110; // the clicked clock follows the others
 const ID_CLOCK_DIAL_BASE: u32 = 111; // + 0..6, the clicked clock only
 const ID_DISPLAY_ANALOG: u32 = 120;
@@ -431,6 +432,19 @@ impl App {
         }
     }
 
+    /// Puts the widget back in the top-right corner of the main screen.
+    fn move_to_corner(&mut self) {
+        unsafe {
+            let mut rect: RECT = std::mem::zeroed();
+            GetWindowRect(self.hwnd, &mut rect);
+            let (x, y) = default_position(rect.right - rect.left);
+            self.cfg.x = Some(x);
+            self.cfg.y = Some(y);
+        }
+        self.move_to_saved_position();
+        self.save();
+    }
+
     fn remember_position(&mut self) {
         unsafe {
             let mut rect: RECT = std::mem::zeroed();
@@ -532,6 +546,10 @@ impl App {
             ID_24H => self.cfg.use_24_hour = !self.cfg.use_24_hour,
             ID_SECOND_HAND => self.cfg.second_hand = !self.cfg.second_hand,
             ID_LOCK => self.cfg.locked = !self.cfg.locked,
+            ID_TO_CORNER => {
+                self.move_to_corner();
+                return AfterMenu::Nothing;
+            }
             ID_AUTOSTART => {
                 set_autostart(!autostart_enabled());
                 return AfterMenu::Nothing;
@@ -915,6 +933,7 @@ unsafe fn build_menu(state: &MenuState) -> HMENU {
     append_submenu(menu, layer, "Placement", true);
 
     append(menu, check(cfg.locked), ID_LOCK, "Lock position");
+    append(menu, MF_ENABLED, ID_TO_CORNER, "Move back to the corner");
     append(menu, check(state.autostart), ID_AUTOSTART, "Start with Windows");
     separator(menu);
     append(menu, MF_ENABLED, ID_EDIT_SETTINGS, "Edit settings file…");
