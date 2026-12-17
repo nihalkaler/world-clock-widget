@@ -37,6 +37,8 @@ use world_clock_widget::render::{self, Palette};
 use world_clock_widget::text::Fonts;
 
 const APP_NAME: &str = "World Clock Widget";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const PROJECT_URL: &str = env!("CARGO_PKG_REPOSITORY");
 const CLASS_NAME: &str = "WorldClockWidgetWindow";
 const MUTEX_NAME: &str = "Local\\WorldClockWidget.SingleInstance";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -66,6 +68,8 @@ const ID_COLOR_BASE: u32 = 60; // + 0..7, opens the colour picker
 const ID_COLOR_RESET: u32 = 70;
 const ID_DIAL_BASE: u32 = 80; // + 0..6, every clock
 const ID_EXIT: u32 = 99;
+const ID_PROJECT_PAGE: u32 = 51;
+const ID_ABOUT: u32 = 52;
 const ID_CLOCK_DIAL_SAME: u32 = 110; // the clicked clock follows the others
 const ID_CLOCK_DIAL_BASE: u32 = 111; // + 0..6, the clicked clock only
 const ID_DISPLAY_ANALOG: u32 = 120;
@@ -448,7 +452,7 @@ impl App {
             nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
             nid.uCallbackMessage = WM_APP_TRAY;
             nid.hIcon = self.icon;
-            copy_wide(&mut nid.szTip, APP_NAME);
+            copy_wide(&mut nid.szTip, &format!("{APP_NAME} {VERSION}"));
             self.tray_added = Shell_NotifyIconW(NIM_ADD, &nid) != 0;
         }
     }
@@ -537,6 +541,8 @@ impl App {
                 return AfterMenu::OpenSettings(self.cfg_path.clone());
             }
             ID_EXIT => return AfterMenu::Exit,
+            ID_PROJECT_PAGE => return AfterMenu::OpenProjectPage,
+            ID_ABOUT => return AfterMenu::About(self.cfg_path.clone()),
             id if (ID_SIZE_BASE..ID_SIZE_BASE + Size::PRESETS.len() as u32).contains(&id) => {
                 self.cfg.size = Size::new(Size::PRESETS[(id - ID_SIZE_BASE) as usize] as i64);
             }
@@ -650,6 +656,8 @@ enum AfterMenu {
     OpenSettings(PathBuf),
     PickColor(ColorField),
     CustomSize,
+    OpenProjectPage,
+    About(PathBuf),
 }
 
 fn class_name(hwnd: HWND) -> String {
@@ -910,6 +918,9 @@ unsafe fn build_menu(state: &MenuState) -> HMENU {
     append(menu, check(state.autostart), ID_AUTOSTART, "Start with Windows");
     separator(menu);
     append(menu, MF_ENABLED, ID_EDIT_SETTINGS, "Edit settings file…");
+    append(menu, MF_ENABLED, ID_PROJECT_PAGE, "Help and updates (GitHub)");
+    append(menu, MF_ENABLED, ID_ABOUT, &format!("About {APP_NAME}…"));
+    separator(menu);
     append(menu, MF_ENABLED, ID_EXIT, "Exit");
     menu
 }
@@ -949,7 +960,37 @@ fn show_menu(hwnd: HWND, click_x: Option<i32>) {
         },
         Some(AfterMenu::PickColor(field)) => pick_color(hwnd, field),
         Some(AfterMenu::CustomSize) => custom_size(hwnd),
+        Some(AfterMenu::OpenProjectPage) => open_project_page(hwnd),
+        Some(AfterMenu::About(path)) => about(hwnd, &path),
         _ => {}
+    }
+}
+
+fn open_project_page(hwnd: HWND) {
+    let (verb, url) = (wide("open"), wide(PROJECT_URL));
+    unsafe { ShellExecuteW(hwnd, verb.as_ptr(), url.as_ptr(), null(), null(), SW_SHOWNORMAL) };
+}
+
+fn about(hwnd: HWND, cfg_path: &std::path::Path) {
+    let text = wide(&format!(
+        "{APP_NAME} {VERSION}\n\
+         Up to five analog or digital world clocks on your desktop.\n\n\
+         Settings: {}\n\
+         Project page: {PROJECT_URL}\n\n\
+         Open the project page for help, new versions and to report a problem?",
+        cfg_path.display()
+    ));
+    let title = wide(&format!("About {APP_NAME}"));
+    let answer = unsafe {
+        let owner = dialog_owner(hwnd);
+        let answer = MessageBoxW(owner, text.as_ptr(), title.as_ptr(), MB_YESNO | MB_ICONINFORMATION);
+        if !owner.is_null() {
+            DestroyWindow(owner);
+        }
+        answer
+    };
+    if answer == IDYES {
+        open_project_page(hwnd);
     }
 }
 
