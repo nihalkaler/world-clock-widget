@@ -518,15 +518,29 @@ impl Config {
         Config::from_toml(&text)
     }
 
+    /// Saves the settings. If the file already there has a mistake in it
+    /// (a half-finished hand edit, say), it is first copied to
+    /// [`broken_copy_path`] so the edit isn't lost.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
+        }
+        if let Ok(old) = std::fs::read_to_string(path) {
+            if Config::from_toml(&old).is_err() {
+                std::fs::write(broken_copy_path(path), old)?;
+            }
         }
         // Write then rename so a crash can't leave a half-written file.
         let tmp = path.with_extension("toml.tmp");
         std::fs::write(&tmp, self.to_toml())?;
         std::fs::rename(&tmp, path)
     }
+}
+
+/// Where a settings file with a mistake is kept before it is overwritten:
+/// `config.toml.bad` next to it.
+pub fn broken_copy_path(path: &Path) -> PathBuf {
+    path.with_extension("toml.bad")
 }
 
 /// `%APPDATA%\WorldClockWidget\config.toml` on Windows.
@@ -542,6 +556,25 @@ pub fn default_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_over_a_broken_file_keeps_a_copy() {
+        let dir = std::env::temp_dir().join(format!("wcw-test-{}", std::process::id()));
+        let path = dir.join("config.toml");
+        std::fs::create_dir_all(&dir).unwrap();
+        let broken = "theme = \"dark\"\n[[clock]\nzone = \"Asia/Kolkata\"\n";
+        std::fs::write(&path, broken).unwrap();
+
+        Config::default().save(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(broken_copy_path(&path)).unwrap(), broken);
+        assert_eq!(Config::load(&path).unwrap(), Config::default());
+
+        // A good file is simply replaced, and the earlier copy is left alone.
+        let cfg = Config { use_24_hour: true, ..Config::default() };
+        cfg.save(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(broken_copy_path(&path)).unwrap(), broken);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn default_round_trips_through_toml() {

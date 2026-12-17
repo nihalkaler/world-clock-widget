@@ -367,8 +367,9 @@ impl App {
             }
             Err(e) => {
                 self.pending_error = Some(format!(
-                    "The settings file has a mistake, so the last good settings are still in use.\n\n{e}\n\nFile: {}",
-                    self.cfg_path.display()
+                    "The settings file has a mistake, so the last good settings are still in use.\n\n{e}\n\nFile: {}\n\nFix it and save, and the widget picks it up. If you change a setting from the menu first, your file is kept as {}.",
+                    self.cfg_path.display(),
+                    config::broken_copy_path(&self.cfg_path).display()
                 ));
                 unsafe { PostMessageW(self.hwnd, WM_APP_ERROR, 0, 0) };
             }
@@ -1394,8 +1395,9 @@ pub fn run() {
         } else {
             Config::load(&cfg_path).unwrap_or_else(|e| {
                 startup_error = Some(format!(
-                    "The settings file has a mistake, so the default settings are being used.\n\n{e}\n\nFile: {}",
-                    cfg_path.display()
+                    "The settings file has a mistake, so the default settings are being used.\n\n{e}\n\nFile: {}\n\nFix it and save, and the widget picks it up. If you change a setting from the menu first, your file is kept as {}.",
+                    cfg_path.display(),
+                    config::broken_copy_path(&cfg_path).display()
                 ));
                 Config::default()
             })
