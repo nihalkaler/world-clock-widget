@@ -8,7 +8,7 @@ use crate::text::{self, ellipsize, text_width, Align, Fonts, TextStyle};
 use std::f32::consts::PI;
 use tiny_skia::{
     Color, FillRule, GradientStop, LineCap, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap,
-    Point, Rect, SpreadMode, Stroke, Transform,
+    Point, RadialGradient, Rect, SpreadMode, Stroke, Transform,
 };
 
 // Layout at 100% scaling, medium size. Everything is multiplied by `scale`.
@@ -147,24 +147,24 @@ impl Palette {
                 tactical: true,
             },
             Theme::Dark => Palette {
-                panel: rgba(17, 19, 25, opacity),
-                panel2: None,
-                border: rgba(255, 255, 255, 0.10),
+                panel: rgba(25, 27, 33, opacity),
+                panel2: Some(rgba(16, 17, 21, opacity)),
+                border: rgba(255, 255, 255, 0.09),
                 border2: None,
                 separator: rgba(255, 255, 255, 0.07),
-                label: rgba(236, 239, 244, 1.0),
-                time: rgba(255, 255, 255, 1.0),
-                muted: rgba(164, 171, 184, 1.0),
-                diff: rgba(164, 171, 184, 1.0),
-                accent: rgba(255, 138, 91, 1.0),
-                master: rgba(255, 138, 91, 1.0),
-                master_bg: rgba(255, 138, 91, 0.09),
+                label: rgba(214, 218, 226, 1.0),
+                time: rgba(247, 248, 250, 1.0),
+                muted: rgba(138, 145, 158, 1.0),
+                diff: rgba(138, 145, 158, 1.0),
+                accent: rgba(245, 170, 49, 1.0),
+                master: rgba(245, 170, 49, 1.0),
+                master_bg: rgba(245, 170, 49, 0.08),
                 error: rgba(255, 107, 107, 1.0),
                 ring: rgba(255, 255, 255, 0.16),
-                day_face: rgba(244, 241, 234, 1.0),
-                day_ink: rgba(30, 33, 41, 1.0),
-                night_face: rgba(42, 47, 61, 1.0),
-                night_ink: rgba(236, 239, 244, 1.0),
+                day_face: rgba(229, 231, 235, 1.0),
+                day_ink: rgba(22, 24, 29, 1.0),
+                night_face: rgba(31, 36, 48, 1.0),
+                night_ink: rgba(220, 225, 233, 1.0),
                 metal_hi: rgba(236, 237, 241, 1.0),
                 metal_lo: rgba(120, 124, 134, 1.0),
                 glow: false,
@@ -172,23 +172,23 @@ impl Palette {
                 tactical: false,
             },
             Theme::Light => Palette {
-                panel: rgba(250, 250, 252, opacity),
-                panel2: None,
-                border: rgba(0, 0, 0, 0.08),
+                panel: rgba(250, 250, 251, opacity),
+                panel2: Some(rgba(242, 243, 245, opacity)),
+                border: rgba(0, 0, 0, 0.09),
                 border2: None,
                 separator: rgba(0, 0, 0, 0.07),
-                label: rgba(30, 34, 42, 1.0),
-                time: rgba(17, 19, 25, 1.0),
-                muted: rgba(95, 102, 116, 1.0),
-                diff: rgba(95, 102, 116, 1.0),
-                accent: rgba(226, 96, 52, 1.0),
-                master: rgba(226, 96, 52, 1.0),
-                master_bg: rgba(226, 96, 52, 0.08),
+                label: rgba(48, 52, 61, 1.0),
+                time: rgba(16, 18, 22, 1.0),
+                muted: rgba(104, 110, 122, 1.0),
+                diff: rgba(104, 110, 122, 1.0),
+                accent: rgba(205, 120, 0, 1.0),
+                master: rgba(190, 108, 0, 1.0),
+                master_bg: rgba(205, 120, 0, 0.08),
                 error: rgba(208, 52, 52, 1.0),
                 ring: rgba(0, 0, 0, 0.14),
                 day_face: rgba(255, 255, 255, 1.0),
-                day_ink: rgba(30, 33, 41, 1.0),
-                night_face: rgba(43, 49, 64, 1.0),
+                day_ink: rgba(24, 26, 31, 1.0),
+                night_face: rgba(38, 44, 58, 1.0),
                 night_ink: rgba(236, 239, 244, 1.0),
                 metal_hi: rgba(226, 228, 233, 1.0),
                 metal_lo: rgba(110, 114, 124, 1.0),
@@ -431,6 +431,67 @@ fn pointer(pix: &mut Pixmap, cx: f32, cy: f32, deg: f32, tail: f32, len: f32, wi
     }
 }
 
+/// `c` made lighter (k > 1) or darker (k < 1), keeping its alpha.
+pub(crate) fn shade(c: Color, k: f32) -> Color {
+    let f = |v: f32| (v * k).clamp(0.0, 1.0);
+    Color::from_rgba(f(c.red()), f(c.green()), f(c.blue()), c.alpha()).unwrap_or(c)
+}
+
+/// A dial's face: lit softly from above, with a fine bezel and a faint
+/// shadow just inside it, so it reads as a real dial under glass.
+pub(crate) fn dial_disc(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, face: Color, s: f32) {
+    let Some(disc) = PathBuilder::from_circle(cx, cy, r) else { return };
+    let light = luminance(face) > 0.5;
+    let stops = vec![
+        GradientStop::new(0.0, shade(face, if light { 1.03 } else { 1.18 })),
+        GradientStop::new(0.75, face),
+        GradientStop::new(1.0, shade(face, if light { 0.93 } else { 0.85 })),
+    ];
+    let mut p = paint(face);
+    if let Some(shader) = RadialGradient::new(
+        Point::from_xy(cx, cy - 0.35 * r),
+        Point::from_xy(cx, cy - 0.2 * r),
+        1.2 * r,
+        stops,
+        SpreadMode::Pad,
+        Transform::identity(),
+    ) {
+        p.shader = shader;
+    }
+    pix.fill_path(&disc, &p, FillRule::Winding, Transform::identity(), None);
+    // Shadow cast by the bezel onto the top of the face.
+    if let Some(mut mask) = Mask::new(pix.width(), pix.height()) {
+        mask.fill_path(&disc, FillRule::Winding, true, Transform::identity());
+        if let Some(inner) = PathBuilder::from_circle(cx, cy + 1.2 * s, r) {
+            let ring = Stroke { width: 2.4 * s, ..Stroke::default() };
+            let shadow = rgba(0, 0, 0, if light { 0.10 } else { 0.25 });
+            pix.stroke_path(&inner, &paint(shadow), &ring, Transform::identity(), Some(&mask));
+        }
+    }
+    let bezel = if light { rgba(0, 0, 0, 0.16) } else { rgba(255, 255, 255, 0.13) };
+    circle(pix, cx, cy, r - 0.5 * s, 1.0 * s, bezel, false);
+}
+
+/// A slim baton hand that narrows from `base` wide at the centre to `tip`.
+#[allow(clippy::too_many_arguments)]
+fn baton(pix: &mut Pixmap, cx: f32, cy: f32, deg: f32, tail: f32, len: f32, base: f32, tip: f32, color: Color) {
+    let (sn, cs) = (deg * PI / 180.0).sin_cos();
+    let at = |u: f32, v: f32| (cx + u * sn + v * cs, cy - u * cs + v * sn);
+    let pts = [at(-tail, -base / 2.0), at(len, -tip / 2.0), at(len, tip / 2.0), at(-tail, base / 2.0)];
+    let mut pb = PathBuilder::new();
+    pb.move_to(pts[0].0, pts[0].1);
+    for (x, y) in &pts[1..] {
+        pb.line_to(*x, *y);
+    }
+    pb.close();
+    if let Some(path) = pb.finish() {
+        fill(pix, &path, color);
+        // Round off the ends a little.
+        let soft = Stroke { width: tip.min(base) * 0.5, line_cap: LineCap::Round, line_join: tiny_skia::LineJoin::Round, ..Stroke::default() };
+        pix.stroke_path(&path, &paint(color), &soft, Transform::identity(), None);
+    }
+}
+
 // ------------------------------------------------------------- dial faces
 
 /// Where a dial's hands pivot and how long they can be.
@@ -456,7 +517,7 @@ struct Ink {
     glow: bool,
 }
 
-fn luminance(c: Color) -> f32 {
+pub(crate) fn luminance(c: Color) -> f32 {
     0.2126 * c.red() + 0.7152 * c.green() + 0.0722 * c.blue()
 }
 
@@ -493,9 +554,34 @@ fn draw_face(
     let Ink { face, ink, glow } = ink_for(reading, style, pal);
     let ring_color = if reading.is_master { pal.master } else { pal.ring };
     let ring_width = if reading.is_master { 2.0 * s } else { 1.5 * s };
+    // Themes without their own styling get real-looking dials, and the master
+    // clock is marked by its name instead of a coloured ring.
+    let refined = !pal.hud;
+    let disc = |pix: &mut Pixmap| {
+        if refined {
+            dial_disc(pix, cx, cy, r, face, s);
+        } else {
+            fill_circle(pix, cx, cy, r, face);
+            circle(pix, cx, cy, r - 0.75 * s, ring_width, ring_color, glow);
+        }
+    };
     let numeral_font = if pal.hud { &fonts.display } else { &fonts.bold };
 
     match style {
+        DialStyle::Classic if refined => {
+            disc(pix);
+            if s >= 0.75 {
+                for m in (0..60).filter(|m| m % 5 != 0) {
+                    radial(pix, cx, cy, m as f32 * 6.0, r - 5.0 * s, r - 7.0 * s, 0.7 * s, with_alpha(ink, 0.45), false);
+                }
+            }
+            for h in 0..12 {
+                let cardinal = h % 3 == 0;
+                let inner = if cardinal { r - 15.5 * s } else { r - 12.5 * s };
+                let width = if cardinal { 2.4 * s } else { 1.5 * s };
+                radial(pix, cx, cy, h as f32 * 30.0, r - 5.0 * s, inner, width, with_alpha(ink, 0.88), false);
+            }
+        }
         DialStyle::Classic => {
             fill_circle(pix, cx, cy, r, face);
             circle(pix, cx, cy, r - 0.75 * s, ring_width, ring_color, glow);
@@ -512,24 +598,26 @@ fn draw_face(
             }
         }
         DialStyle::Numbers => {
-            fill_circle(pix, cx, cy, r, face);
-            circle(pix, cx, cy, r - 0.75 * s, ring_width, ring_color, glow);
+            disc(pix);
+            // Refined dials get lighter, smaller numerals with room round them.
+            let (hour_len, numeral_px, numeral_r) = if refined { (7.5, 0.21, 0.70) } else { (9.0, 0.25, 0.69) };
             for m in 0..60 {
                 let hour = m % 5 == 0;
-                let (inner, width, alpha) = if hour { (r - 9.0 * s, 1.6 * s, 0.8) } else { (r - 6.5 * s, 0.9 * s, 0.3) };
+                let (inner, width, alpha) =
+                    if hour { (r - hour_len * s, 1.4 * s, 0.8) } else { (r - 6.5 * s, 0.7 * s, 0.4) };
                 if hour || s >= 0.75 {
                     radial(pix, cx, cy, m as f32 * 6.0, r - 4.5 * s, inner, width, with_alpha(ink, alpha), false);
                 }
             }
-            let style = TextStyle { glow: glow.then_some(ink), ..TextStyle::new(numeral_font, r * 0.25, ink) };
+            let numeral_font = if refined { &fonts.regular } else { numeral_font };
+            let style = TextStyle { glow: glow.then_some(ink), ..TextStyle::new(numeral_font, r * numeral_px, ink) };
             for h in 1..=12 {
-                let (x, y) = polar(cx, cy, h as f32 * 30.0, r * 0.69);
+                let (x, y) = polar(cx, cy, h as f32 * 30.0, r * numeral_r);
                 centred(pix, &style, &h.to_string(), x, y);
             }
         }
         DialStyle::Roman => {
-            fill_circle(pix, cx, cy, r, face);
-            circle(pix, cx, cy, r - 0.75 * s, ring_width, ring_color, glow);
+            disc(pix);
             // Railway-track minute ring.
             let (outer, inner) = (r - 4.5 * s, r - 10.0 * s);
             let track = with_alpha(ink, 0.55);
@@ -547,10 +635,13 @@ fn draw_face(
             }
         }
         DialStyle::Minimal => {
-            fill_circle(pix, cx, cy, r, face);
-            if reading.is_master {
+            if refined {
+                disc(pix);
+            } else if reading.is_master {
+                fill_circle(pix, cx, cy, r, face);
                 circle(pix, cx, cy, r - 0.75 * s, ring_width, ring_color, glow);
             } else {
+                fill_circle(pix, cx, cy, r, face);
                 circle(pix, cx, cy, r - 0.5 * s, 1.0 * s, with_alpha(pal.ring, 0.6), false);
             }
             for h in 0..12 {
@@ -639,7 +730,7 @@ fn draw_stopwatch_face(
         let p = metal(cx - outer, cy - outer, cx + outer, cy + outer);
         pix.fill_path(&bezel, &p, FillRule::Winding, Transform::identity(), None);
     }
-    if reading.is_master {
+    if reading.is_master && pal.hud {
         circle(pix, cx, cy, outer - 0.5 * s, 2.0 * s, pal.master, ink.glow);
     }
     fill_circle(pix, cx, cy, face_r, ink.face);
@@ -691,7 +782,28 @@ fn draw_dial_hands(
     let Geometry { cx, cy, r } = geometry(style, cx, cy, r);
     let (ha, ma, sa) = clock::hand_angles(reading.hour, reading.minute, reading.second);
 
+    let refined = !pal.hud && !glow;
     match style {
+        DialStyle::Classic | DialStyle::Numbers if refined => {
+            let slim = if style == DialStyle::Numbers { 0.85 } else { 1.0 };
+            let light_face = luminance(ink) < 0.5;
+            // A soft shadow under the hands lifts them off the dial.
+            let shadow = rgba(0, 0, 0, if light_face { 0.20 } else { 0.40 });
+            let drop = 1.1 * s;
+            for (dy, color) in [(drop, shadow), (0.0, ink)] {
+                baton(pix, cx, cy + dy, ha, 0.10 * r, 0.52 * r, 4.2 * s * slim, 2.6 * s * slim, color);
+                baton(pix, cx, cy + dy, ma, 0.10 * r, 0.80 * r, 3.0 * s * slim, 1.7 * s * slim, color);
+            }
+            fill_circle(pix, cx, cy, 3.4 * s, ink);
+            if second_hand {
+                radial(pix, cx, cy + drop, sa, -0.20 * r, 0.88 * r, 1.0 * s, with_alpha(shadow, 0.7), false);
+                radial(pix, cx, cy, sa, -0.04 * r, 0.88 * r, 1.0 * s, pal.accent, false);
+                // Short, heavier tail as a counterweight.
+                radial(pix, cx, cy, sa, -0.21 * r, -0.04 * r, 2.6 * s, pal.accent, false);
+                fill_circle(pix, cx, cy, 2.4 * s, pal.accent);
+                fill_circle(pix, cx, cy, 0.9 * s, shade(pal.accent, 0.55));
+            }
+        }
         DialStyle::Classic | DialStyle::Numbers => {
             let slim = if style == DialStyle::Numbers { 0.85 } else { 1.0 };
             radial(pix, cx, cy, ha, -0.08 * r, 0.52 * r, 4.4 * s * slim, ink, glow);
@@ -866,6 +978,18 @@ fn draw_panel(pix: &mut Pixmap, pal: &Palette, w: f32, h: f32, s: f32) {
             pix.stroke_path(&bg, &glow, &stroke, Transform::identity(), None);
         }
     }
+    if !pal.hud {
+        // A faint highlight along the top edge, as if light catches it.
+        let stops = vec![GradientStop::new(0.0, rgba(255, 255, 255, 0.10)), GradientStop::new(0.5, rgba(255, 255, 255, 0.0))];
+        if let (Some(shader), Some(inner)) = (
+            LinearGradient::new(Point::from_xy(0.0, 0.0), Point::from_xy(0.0, h), stops, SpreadMode::Pad, Transform::identity()),
+            rounded_rect(1.5 * s, 1.5 * s, w - 3.0 * s, h - 3.0 * s, (CORNER - 1.0) * s),
+        ) {
+            let mut hl = paint(rgba(255, 255, 255, 0.1));
+            hl.shader = shader;
+            pix.stroke_path(&inner, &hl, &Stroke { width: 1.0 * s, ..Stroke::default() }, Transform::identity(), None);
+        }
+    }
     let border_w = if pal.hud { 1.4 * s } else { 1.0 * s };
     pix.stroke_path(&bg, &border_paint, &Stroke { width: border_w, ..Stroke::default() }, Transform::identity(), None);
 
@@ -924,14 +1048,14 @@ pub fn render_base(readings: &[Reading], cfg: &Config, scale: f32, fonts: &Fonts
         let x0 = PAD_X * s + col_w * i as f32;
         let cx = x0 + col_w / 2.0;
 
-        if reading.is_master && readings.len() > 1 {
+        if pal.hud && reading.is_master && readings.len() > 1 {
             let (bx, by, bw, bh) = (x0 + 3.0 * s, top - 6.0 * s, col_w - 6.0 * s, hf - top * 2.0 + 12.0 * s);
             let shape = if pal.hud { chamfered_rect(bx, by, bw, bh, 8.0 * s, 3.0 * s) } else { rounded_rect(bx, by, bw, bh, 11.0 * s) };
             if let Some(bg) = shape {
                 fill(&mut pix, &bg, pal.master_bg);
             }
         }
-        if i > 0 {
+        if pal.hud && i > 0 {
             let mut pb = PathBuilder::new();
             pb.move_to(x0, top + 8.0 * s);
             pb.line_to(x0, hf - top - 8.0 * s);
@@ -949,7 +1073,18 @@ pub fn render_base(readings: &[Reading], cfg: &Config, scale: f32, fonts: &Fonts
             glow: glow_of(pal.label),
             ..TextStyle::new(&fonts.bold, LABEL_PX * s, pal.label)
         };
-        text::draw(&mut pix, &label_style, &label, cx, top + LABEL_BASE * s);
+        if !pal.hud && reading.is_master && readings.len() > 1 {
+            // A small dot before the master clock's name.
+            let dot_r = 2.6 * s;
+            let gap = 5.0 * s;
+            let label_w = text_width(&fonts.bold, LABEL_PX * s, &label, tracking);
+            let left = cx - (label_w + dot_r * 2.0 + gap) / 2.0;
+            fill_circle(&mut pix, left + dot_r, top + LABEL_BASE * s - 4.3 * s, dot_r, pal.master);
+            let style = TextStyle { align: Align::Left, ..label_style };
+            text::draw(&mut pix, &style, &label, left + dot_r * 2.0 + gap, top + LABEL_BASE * s);
+        } else {
+            text::draw(&mut pix, &label_style, &label, cx, top + LABEL_BASE * s);
+        }
 
         // Analog dial (face and marks; hands come later). A digital display
         // is drawn with the moving parts instead.
@@ -961,8 +1096,9 @@ pub fn render_base(readings: &[Reading], cfg: &Config, scale: f32, fonts: &Fonts
 
         // The time written out, with a smaller AM/PM.
         let time_base = top + (DIAL_TOP + layout.display_h + TIME_GAP) * s;
-        let time_font = if pal.hud { &fonts.display } else { &fonts.bold };
-        let time_px = if pal.hud { TIME_PX * 1.06 } else { TIME_PX } * s;
+        // A larger, lighter time than the labels: it's what you read first.
+        let time_font = if pal.hud { &fonts.display } else { &fonts.regular };
+        let time_px = if pal.hud { TIME_PX * 1.06 } else { TIME_PX * 1.12 } * s;
         let (time, ampm) = clock::format_time(reading.hour, reading.minute, cfg.use_24_hour);
         if !layout.time_line {
             // Digital displays already show the time.
@@ -993,7 +1129,7 @@ pub fn render_base(readings: &[Reading], cfg: &Config, scale: f32, fonts: &Fonts
         let (diff, font, color) = if reading.error.is_some() {
             ("Unknown zone".to_string(), &fonts.bold, pal.error)
         } else if reading.is_master {
-            (clock::diff_line(reading), &fonts.bold, pal.master)
+            (clock::diff_line(reading), if pal.hud { &fonts.bold } else { &fonts.regular }, pal.master)
         } else {
             (clock::diff_line(reading), &fonts.regular, pal.diff)
         };
@@ -1015,12 +1151,12 @@ pub fn render_icon(size: u32) -> Pixmap {
     let mut pix = Pixmap::new(size.max(1), size.max(1)).expect("icon size");
     let s = size as f32 / 16.0;
     let (cx, cy, r) = (size as f32 / 2.0, size as f32 / 2.0, size as f32 / 2.0 - 0.5 * s);
-    fill_circle(&mut pix, cx, cy, r, rgba(42, 47, 61, 1.0));
-    fill_circle(&mut pix, cx, cy, r - 1.6 * s, rgba(244, 241, 234, 1.0));
-    let ink = rgba(30, 33, 41, 1.0);
+    fill_circle(&mut pix, cx, cy, r, rgba(31, 36, 48, 1.0));
+    fill_circle(&mut pix, cx, cy, r - 1.6 * s, rgba(229, 231, 235, 1.0));
+    let ink = rgba(22, 24, 29, 1.0);
     radial(&mut pix, cx, cy, 305.0, 0.0, r * 0.5, 1.7 * s, ink, false);
     radial(&mut pix, cx, cy, 60.0, 0.0, r * 0.72, 1.4 * s, ink, false);
-    fill_circle(&mut pix, cx, cy, 1.2 * s, rgba(255, 138, 91, 1.0));
+    fill_circle(&mut pix, cx, cy, 1.2 * s, rgba(245, 170, 49, 1.0));
     pix
 }
 
@@ -1060,7 +1196,7 @@ mod tests {
     fn custom_colours_override_the_theme() {
         let mut cfg = Config::default();
         let before = Palette::for_config(&cfg);
-        assert_eq!(before.color_of(ColorField::Accent), (255, 138, 91));
+        assert_eq!(before.color_of(ColorField::Accent), (245, 170, 49));
         cfg.colors.set(ColorField::Accent, (0, 200, 83));
         cfg.colors.set(ColorField::Background, (12, 34, 56));
         let after = Palette::for_config(&cfg);

@@ -2,12 +2,15 @@
 
 use crate::clock::Reading;
 use crate::config::{Config, DigitalStyle};
-use crate::render::{arc, circle, fill, fill_circle, paint, rgba, rounded_rect, stroke, with_alpha, Palette};
+use crate::render::{
+    arc, circle, dial_disc, fill, fill_circle, luminance, paint, rgba, rounded_rect, shade, stroke, with_alpha, Palette,
+};
 use crate::text::{self, text_width, Align, Fonts, TextStyle};
 use ab_glyph::FontVec;
 use std::f32::consts::PI;
 use tiny_skia::{
-    Color, FillRule, FilterQuality, Mask, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform,
+    Color, FillRule, FilterQuality, GradientStop, LinearGradient, Mask, PathBuilder, Pixmap, PixmapPaint, Point, Rect,
+    SpreadMode, Stroke, Transform,
 };
 
 /// Where one clock's digital display goes, in pixels.
@@ -85,7 +88,17 @@ struct Look {
 
 fn look(reading: &Reading, pal: &Palette, s: f32) -> Look {
     let (face, ink) = if reading.is_daytime() { (pal.day_face, pal.day_ink) } else { (pal.night_face, pal.night_ink) };
-    let (frame, frame_w) = if reading.is_master { (pal.master, 2.0 * s) } else { (pal.ring, 1.2 * s) };
+    // Themes with their own styling outline the master clock in its colour;
+    // the others mark it by name and give every display a fine edge.
+    let (frame, frame_w) = if reading.is_master && pal.hud {
+        (pal.master, 2.0 * s)
+    } else if pal.hud {
+        (pal.ring, 1.2 * s)
+    } else if luminance(face) > 0.5 {
+        (rgba(0, 0, 0, 0.16), 1.0 * s)
+    } else {
+        (rgba(255, 255, 255, 0.12), 1.0 * s)
+    };
     Look { face, ink, frame, frame_w, glow: pal.glow }
 }
 
@@ -135,7 +148,23 @@ fn screen(pix: &mut Pixmap, area: &Area, look: &Look, s: f32) -> Area {
 fn card(fonts: &Fonts, pal: &Palette, look: &Look, label: &str, ampm: Option<&str>, w: f32, h: f32, s: f32) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w.ceil().max(1.0) as u32, h.ceil().max(1.0) as u32)?;
     let shape = rounded_rect(0.5, 0.5, w - 1.0, h - 1.0, 6.0 * s)?;
-    fill(&mut pm, &shape, look.face);
+    if pal.hud {
+        fill(&mut pm, &shape, look.face);
+    } else {
+        // Lit from above: a touch lighter at the top of each card.
+        let light = luminance(look.face) > 0.5;
+        let stops = vec![
+            GradientStop::new(0.0, shade(look.face, if light { 1.03 } else { 1.22 })),
+            GradientStop::new(1.0, shade(look.face, if light { 0.95 } else { 0.9 })),
+        ];
+        let mut p = paint(look.face);
+        if let Some(shader) =
+            LinearGradient::new(Point::from_xy(0.0, 0.0), Point::from_xy(0.0, h), stops, SpreadMode::Pad, Transform::identity())
+        {
+            p.shader = shader;
+        }
+        pm.fill_path(&shape, &p, FillRule::Winding, Transform::identity(), None);
+    }
 
     // The lower flap sits slightly in shadow, like a real flip clock.
     if let (Some(mut mask), Some(lower)) = (Mask::new(pm.width(), pm.height()), Rect::from_xywh(0.0, h / 2.0, w, h / 2.0)) {
@@ -381,8 +410,12 @@ fn draw_segments(pix: &mut Pixmap, fonts: &Fonts, area: &Area, reading: &Reading
 fn draw_ring(pix: &mut Pixmap, fonts: &Fonts, area: &Area, reading: &Reading, cfg: &Config, pal: &Palette, look: &Look, s: f32) {
     let (cx, cy) = (area.x + area.w / 2.0, area.y + area.h / 2.0);
     let r = area.h / 2.0 - 2.0 * s;
-    fill_circle(pix, cx, cy, r, look.face);
-    let track = if reading.is_master { pal.master } else { with_alpha(look.ink, 0.18) };
+    if pal.hud {
+        fill_circle(pix, cx, cy, r, look.face);
+    } else {
+        dial_disc(pix, cx, cy, r, look.face, s);
+    }
+    let track = if reading.is_master && pal.hud { pal.master } else { with_alpha(look.ink, 0.18) };
     circle(pix, cx, cy, r - 2.0 * s, 2.6 * s, track, look.glow && reading.is_master);
     if cfg.second_hand && reading.error.is_none() {
         // Fills clockwise from 12 o'clock over each minute.
