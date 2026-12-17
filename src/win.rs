@@ -103,6 +103,15 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Copies `s` into a fixed-size UTF-16 buffer, cut short if needed so it
+/// stays null-terminated.
+fn copy_wide(dst: &mut [u16], s: &str) {
+    let room = dst.len().saturating_sub(1);
+    for (d, c) in dst[..room].iter_mut().zip(s.encode_utf16()) {
+        *d = c;
+    }
+}
+
 fn layer_code(layer: Layer) -> u8 {
     match layer {
         Layer::Desktop => 0,
@@ -439,10 +448,26 @@ impl App {
             nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
             nid.uCallbackMessage = WM_APP_TRAY;
             nid.hIcon = self.icon;
-            for (dst, src) in nid.szTip.iter_mut().zip(APP_NAME.encode_utf16()) {
-                *dst = src;
-            }
+            copy_wide(&mut nid.szTip, APP_NAME);
             self.tray_added = Shell_NotifyIconW(NIM_ADD, &nid) != 0;
+        }
+    }
+
+    /// Pops up a notification from the tray icon.
+    fn tray_notice(&self, title: &str, text: &str) {
+        if !self.tray_added {
+            return;
+        }
+        unsafe {
+            let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
+            nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+            nid.hWnd = self.hwnd;
+            nid.uID = TRAY_ID;
+            nid.uFlags = NIF_INFO;
+            nid.dwInfoFlags = NIIF_INFO;
+            copy_wide(&mut nid.szInfoTitle, title);
+            copy_wide(&mut nid.szInfo, text);
+            Shell_NotifyIconW(NIM_MODIFY, &nid);
         }
     }
 
@@ -1508,6 +1533,13 @@ pub fn run() {
             ShowWindow(app.hwnd, SW_SHOWNOACTIVATE);
             app.apply(first_run);
             app.add_tray_icon();
+            if first_run {
+                app.tray_notice(
+                    "World Clock Widget is running",
+                    "Right-click the clocks, or click this icon, to change cities, size, theme and more. \
+                     It starts with Windows; untick Start with Windows in that menu to stop it.",
+                );
+            }
             if app.pending_error.is_some() {
                 PostMessageW(app.hwnd, WM_APP_ERROR, 0, 0);
             }
