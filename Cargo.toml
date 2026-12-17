@@ -45,5 +45,8 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+[dev-dependencies]
+gif = "0.13"   # only for examples/flip_gif.rs
+
 [build-dependencies]
 embed-resource = "3"
