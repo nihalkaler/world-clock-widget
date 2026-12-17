@@ -6,7 +6,7 @@
 //!
 //! Run it on Windows to draw with Segoe UI and Bahnschrift like the widget
 //! does; elsewhere pass `--fonts REGULAR.ttf BOLD.ttf`. `--theme NAME` picks
-//! the theme (default dark), `--scale N` the size (default 1.5).
+//! the theme (default daylight), `--scale N` the size (default 1.5).
 
 use std::fs::File;
 use std::path::Path;
@@ -34,7 +34,7 @@ fn value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = args.first().filter(|a| !a.starts_with("--")).ok_or("usage: flip_gif OUT.gif [--theme NAME] [--scale N] [--fonts REGULAR BOLD]")?;
-    let theme = value(&args, "--theme").unwrap_or("dark");
+    let theme = value(&args, "--theme").unwrap_or("daylight");
     let scale: f32 = value(&args, "--scale").map_or(Ok(1.5), str::parse).map_err(|e| format!("--scale: {e}"))?;
     let fonts = match args.iter().position(|a| a == "--fonts") {
         Some(i) => match (args.get(i + 1), args.get(i + 2)) {

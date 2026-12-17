@@ -1360,7 +1360,7 @@ mod tests {
     fn custom_colours_override_the_theme() {
         let mut cfg = Config::default();
         let before = Palette::for_config(&cfg);
-        assert_eq!(before.color_of(ColorField::Accent), (245, 170, 49));
+        assert_eq!(before.color_of(ColorField::Accent), (255, 196, 77));
         cfg.colors.set(ColorField::Accent, (0, 200, 83));
         cfg.colors.set(ColorField::Background, (12, 34, 56));
         let after = Palette::for_config(&cfg);

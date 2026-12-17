@@ -370,6 +370,9 @@ pub struct Config {
     pub use_24_hour: bool,
     pub second_hand: bool,
     pub size: Size,
+    /// A file with no theme comes from before themes existed (or before
+    /// Daylight became the default), so it keeps the Dark look it had.
+    #[serde(default)]
     pub theme: Theme,
     /// Face design used by every clock that doesn't pick its own.
     pub dial: DialStyle,
@@ -399,7 +402,8 @@ impl Default for Config {
             use_24_hour: false,
             second_hand: true,
             size: Size::NORMAL,
-            theme: Theme::Dark,
+            // New installs start with Daylight.
+            theme: Theme::Daylight,
             dial: DialStyle::Classic,
             display: Display::Analog,
             digital: DigitalStyle::Flip,
@@ -590,9 +594,11 @@ mod tests {
 
     #[test]
     fn defaults_match_version_one() {
-        // Dark theme with classic faces, as before; Cyberpunk is opt-in.
+        // Classic faces, as before. New installs get Daylight; a settings
+        // file without a theme keeps the Dark look it always had.
+        assert_eq!(Config::default().theme, Theme::Daylight);
+        assert_eq!(Config::from_toml("").unwrap().theme, Theme::Dark);
         for cfg in [Config::default(), Config::from_toml("").unwrap()] {
-            assert_eq!(cfg.theme, Theme::Dark);
             assert_eq!(cfg.dial, DialStyle::Classic);
             assert_eq!(cfg.opacity, 0.85);
         }

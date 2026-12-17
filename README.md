@@ -8,14 +8,14 @@
 
 **[⬇ Download world-clock.exe](https://github.com/nihalkaler/world-clock-widget/releases/latest/download/world-clock.exe)** · Windows 10 and 11 · under 2 MB · no installer
 
-![Five world clocks on a desktop](docs/screenshot.png)
+![Five world clocks, each on the sky as it is in that city right now](docs/screenshot-daylight.png)
 
 ## Features
 
 - **Up to 5 clocks**, each with the time, day and date, and the difference from your **master** clock (`+11h`, `−5h 30m`, `−17h · Yesterday`). Daylight saving is handled for you
 - **Analog or digital**: six analog faces, or four digital layouts including a flip clock whose cards turn when the minute changes
 - **Day and night faces**: a clock turns dark between 6pm and 6am in its own zone
-- **Themes and colours**: Dark, Light, Daylight, Cyberpunk and Tactical, plus your own colours from the Windows colour picker
+- **Themes and colours**: Daylight (each clock on its city's sky right now), Dark, Light, Cyberpunk and Tactical, plus your own colours from the Windows colour picker
 - **Any size from 1 to 100**, with a live-preview slider
 - **Stays out of the way**: sits on the desktop behind your windows (or on top, if you like), lives in the tray, has no taskbar button and starts with Windows
 - **Light on your PC**: one exe, no runtime. It redraws only the hands each second; faces and text are redrawn once a minute
@@ -70,13 +70,13 @@ Digital clocks follow the same themes, colours, 24-hour and **Show seconds** set
 | Stopwatch | An old pocket stopwatch: crown, side pushers, a 5–60 scale and a small 24-hour dial that tells 9am from 9pm |
 | Neon | Glowing rings, with the seconds sweeping round the rim as an arc |
 
-**Themes.** Right-click → **Theme**: Dark (the default), Light, Daylight, Cyberpunk or Tactical.
+**Themes.** Right-click → **Theme**: Daylight (the default), Dark, Light, Cyberpunk or Tactical.
+
+**Daylight** puts each clock on the sky as it is in that city right now, above a dark horizon: pink at dawn, blue at midday, gold late in the afternoon, violet at dusk and starry at night. You can see at a glance who's awake (that's it at the top of this page). **Dark** and **Light** are calmer: silver dials by day and ink-blue ones at night.
+
+![Dark theme](docs/screenshot.png)
 
 ![Light theme with 24-hour time](docs/screenshot-light.png)
-
-**Daylight** puts each clock on the sky as it is in that city right now, above a dark horizon: pink at dawn, blue at midday, gold late in the afternoon, violet at dusk and starry at night. You can see at a glance who's awake.
-
-![Daylight theme: dawn in Auckland, sunset in London, midday in New York and night in New Delhi and Tokyo](docs/screenshot-daylight.png)
 
 **Cyberpunk** has neon magenta and cyan with a glow, a cut-corner HUD panel with scanlines, and Bahnschrift digits.
 
